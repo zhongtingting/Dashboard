@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FEOQ 驾驶舱</title>
+<style>
+:root{
+  --bg0:#0B0F1A;--bg1:#131929;--bg2:#1C2438;--bg3:#222D42;
+  --border:#2A3550;
+  --t1:#F0F4FF;--t2:#8892AA;--t3:#4A5568;
+  --blue:#38BDF8;--green:#34D399;--yellow:#FBBF24;
+  --red:#F87171;--purple:#A78BFA;--orange:#FB923C;
+  --blue-g:rgba(56,189,248,0.12);--green-g:rgba(52,211,153,0.12);
+  --yellow-g:rgba(251,191,36,0.12);--red-g:rgba(248,113,113,0.12);
+  --font-sans:'DM Sans','PingFang SC','Microsoft YaHei',sans-serif;
+  --font-mono:'DM Mono','Menlo',monospace;
+  --r:8px;--r-lg:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg0);color:var(--t1);font-family:var(--font-sans);font-size:14px;line-height:1.5}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg1)}
+::-webkit-scrollbar-thumb{background:var(--bg3);border-radius:3px}
+
+/* HEADER */
+#header{position:sticky;top:0;z-index:100;background:var(--bg1);border-bottom:1px solid var(--border);padding:12px 24px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}
+#header-title{font-size:20px;font-weight:700;letter-spacing:.04em;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#header-clock{font-family:var(--font-mono);font-size:13px;color:var(--t2);text-align:center}
+#header-clock .date{font-size:11px;color:var(--t3)}
+#header-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.filter-group{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:3px}
+.filter-group label{font-size:11px;color:var(--t3);padding:0 8px;display:flex;align-items:center}
+.pill{padding:4px 12px;border-radius:16px;font-size:12px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--t2);transition:all .2s}
+.pill.active,.pill:hover{background:var(--blue);color:#000}
+.ds-select{background:var(--bg2);border:1px solid var(--border);color:var(--t1);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;outline:none}
+.ds-select option{background:var(--bg1)}
+
+/* MARQUEE */
+#marquee-wrap{background:var(--bg2);border-bottom:1px solid var(--border);overflow:hidden;height:32px;display:flex;align-items:center}
+#marquee-track{display:flex;gap:48px;white-space:nowrap;animation:marquee-scroll 40s linear infinite}
+#marquee-wrap:hover #marquee-track{animation-play-state:paused}
+@keyframes marquee-scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.marquee-item{font-size:12px;font-family:var(--font-mono);color:var(--t2);display:flex;align-items:center;gap:8px}
+.marquee-item .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* SECTION NAV */
+#section-nav{position:sticky;top:61px;z-index:90;background:var(--bg1);border-bottom:1px solid var(--border);display:flex;overflow-x:auto}
+.nav-item{padding:10px 24px;font-size:13px;font-weight:500;color:var(--t2);text-decoration:none;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.nav-item:hover,.nav-item.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* CARD & SECTION */
+.card{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.section{padding:24px;border-bottom:1px solid var(--border)}
+.section-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.section-title{font-size:18px;font-weight:700}
+.section-badge{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--blue-g);color:var(--blue);font-family:var(--font-mono)}
+.chart-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart-wrap{position:relative;height:220px}
+.chart-wrap canvas{width:100%!important;height:100%!important}
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-green{background:var(--green-g);color:var(--green)}
+.badge-yellow{background:var(--yellow-g);color:var(--yellow)}
+.badge-red{background:var(--red-g);color:var(--red)}
+.badge-blue{background:var(--blue-g);color:var(--blue)}
+
+/* S1 SUMMARY */
+.s1-summary{border-radius:var(--r);padding:12px 16px;font-size:14px;font-weight:500;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.s1-summary.ok{background:var(--green-g);border:1px solid var(--green);color:var(--green)}
+.s1-summary.warn{background:var(--yellow-g);border:1px solid var(--yellow);color:var(--yellow)}
+.s1-summary.crit{background:var(--red-g);border:1px solid var(--red);color:var(--red)}
+.safety-streak{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0}
+.safety-num{font-size:56px;font-weight:800;font-family:var(--font-mono);color:var(--green);line-height:1}
+.safety-label{font-size:12px;color:var(--t2)}
+.safety-factories{display:flex;gap:12px;margin-top:4px}
+.safety-fac{display:flex;flex-direction:column;align-items:center;gap:2px}
+.safety-fac .num{font-size:22px;font-weight:700;font-family:var(--font-mono);color:var(--blue)}
+.safety-fac .lbl{font-size:10px;color:var(--t3)}
+
+/* AI Q&A */
+.qa-panel{border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;margin-bottom:16px}
+.qa-header{background:var(--bg2);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+.qa-header-left{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.ai-dot{width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue);animation:pulse-blue 2s infinite}
+@keyframes pulse-blue{0%,100%{opacity:1}50%{opacity:.4}}
+.qa-body{background:var(--bg1);padding:16px;display:none}
+.qa-body.open{display:block}
+.qa-key-row{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.qa-key-input{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--t1);border-radius:6px;padding:6px 10px;font-size:12px;font-family:var(--font-mono);outline:none}
+.qa-key-input:focus{border-color:var(--blue)}
+.qa-messages{height:180px;overflow-y:auto;background:var(--bg2);border-radius:var(--r);padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:85%;border-radius:var(--r);padding:8px 12px;font-size:13px;line-height:1.5}
+.msg-user{background:var(--blue-g);color:var(--blue);align-self:flex-end}
+.msg-ai{background:var(--bg3);color:var(--t1);align-self:flex-start}
+.msg-ai.streaming::after{content:'▍';animation:blink .7s infinite;color:var(--blue)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.qa-input-row{display:flex;gap:8px}
+.qa-text-input{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--t1);border-radius:6px;padding:8px 12px;font-size:13px;outline:none}
+.qa-text-input:focus{border-color:var(--blue)}
+.qa-presets{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.qa-preset-btn{background:var(--bg2);border:1px solid var(--border);color:var(--t2);border-radius:14px;padding:4px 10px;font-size:11px;cursor:pointer;transition:all .2s}
+.qa-preset-btn:hover{background:var(--blue-g);color:var(--blue);border-color:var(--blue)}
+.btn{background:var(--blue);color:#000;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .2s}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-sm{padding:5px 10px;font-size:11px}
+
+/* S3 MARQUEE */
+.s3-marquee-wrap{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;height:28px;display:flex;align-items:center;margin-bottom:16px}
+.s3-marquee-track{display:flex;gap:48px;white-space:nowrap;animation:marquee-scroll 30s linear infinite}
+.s3-marquee-wrap:hover .s3-marquee-track{animation-play-state:paused}
+
+/* INDICATOR MATRIX */
+.ind-matrix{width:100%;border-collapse:collapse;font-size:12px}
+.ind-matrix th{background:var(--bg2);color:var(--t3);padding:8px 12px;text-align:left;font-weight:500;border-bottom:1px solid var(--border)}
+.ind-matrix td{padding:7px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.ind-matrix tr:last-child td{border-bottom:none}
+.ind-cell-ok{background:var(--green-g);color:var(--green);font-family:var(--font-mono);font-size:11px;border-radius:4px;padding:2px 6px;display:inline-block}
+.ind-cell-fail{background:var(--red-g);color:var(--red);font-family:var(--font-mono);font-size:11px;border-radius:4px;padding:2px 6px;display:inline-block;animation:anomaly-glow 2.6s ease-in-out infinite}
+@keyframes anomaly-glow{0%,100%{box-shadow:0 0 4px rgba(248,113,113,.4)}50%{box-shadow:0 0 12px rgba(248,113,113,.8)}}
+.ind-cell-na{color:var(--t3);font-size:11px}
+
+/* FE PANELS */
+.fe-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.fe-panel{border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.fe-panel-header{background:var(--bg2);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.fe-panel-title{font-size:13px;font-weight:600}
+.fe-compliance-rate{font-family:var(--font-mono);font-size:13px;font-weight:700}
+.fe-panel-body{padding:12px 14px;background:var(--bg1);display:none}
+.fe-panel-body.open{display:block}
+.fe-fail-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--t2)}
+.fe-fail-item:last-child{border-bottom:none}
+.fe-fail-item .fail-dot{width:6px;height:6px;border-radius:50%;background:var(--red);flex-shrink:0}
+
+/* KANBAN */
+.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.kanban-col{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px}
+.kanban-col-title{font-size:12px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.kanban-card{background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;font-size:12px}
+.kanban-card-name{font-weight:600;color:var(--t1);margin-bottom:4px}
+.kanban-card-fac{font-size:10px;color:var(--t3);margin-bottom:6px}
+.kanban-owner-row{display:flex;gap:4px;align-items:center}
+.kanban-owner-input{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--t1);padding:3px 6px;font-size:11px;outline:none}
+.kanban-owner-input:focus{border-color:var(--blue)}
+.kanban-status{display:inline-block;padding:2px 7px;border-radius:8px;font-size:10px;margin-top:5px;cursor:pointer}
+.ks-pending{background:var(--yellow-g);color:var(--yellow)}
+.ks-active{background:var(--blue-g);color:var(--blue)}
+.ks-closed{background:var(--green-g);color:var(--green)}
+.kanban-save-btn{background:transparent;border:1px solid var(--border);color:var(--t2);border-radius:4px;padding:3px 7px;font-size:10px;cursor:pointer}
+.kanban-save-btn:hover{border-color:var(--blue);color:var(--blue)}
+
+/* S4 PROJECTS */
+.proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.proj-card{background:var(--bg1);border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--border);transition:transform .2s}
+.proj-card:hover{transform:translateY(-2px)}
+.proj-card-top{padding:14px 16px 10px;display:flex;gap:10px;align-items:flex-start}
+.proj-status-bar{width:4px;border-radius:2px;flex-shrink:0;align-self:stretch}
+.ps-high .proj-status-bar{background:var(--red)}
+.ps-watch .proj-status-bar{background:var(--yellow)}
+.ps-ok .proj-status-bar{background:var(--green)}
+.proj-main{flex:1}
+.proj-name{font-size:14px;font-weight:600;margin-bottom:4px}
+.proj-meta{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.proj-desc{font-size:12px;color:var(--t2)}
+.proj-expand{padding:10px 16px;background:var(--bg2);border-top:1px solid var(--border);display:none}
+.proj-expand.open{display:block}
+.proj-expand-toggle{font-size:11px;color:var(--t3);cursor:pointer;padding:4px 16px;background:var(--bg2);border-top:1px solid var(--border);text-align:center}
+.proj-expand-toggle:hover{color:var(--blue)}
+.proj-items{margin-bottom:8px}
+.proj-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2);padding:3px 0}
+.proj-item::before{content:'•';color:var(--red)}
+.proj-rc{font-size:12px;color:var(--t2);background:var(--bg1);border-radius:4px;padding:8px;border-left:3px solid var(--purple);line-height:1.6}
+.proj-rc-label{font-size:10px;color:var(--t3);margin-bottom:4px;font-weight:600;letter-spacing:.06em}
+
+/* REVEAL & FOOTER */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .5s ease,transform .5s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+#footer{padding:16px 24px;text-align:center;font-size:11px;color:var(--t3);border-top:1px solid var(--border);font-family:var(--font-mono)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="header-title">FEOQ 驾驶舱</div>
+  <div id="header-clock">
+    <div id="clock-time">--:--:--</div>
+    <div class="date" id="clock-date">----/--/--</div>
+  </div>
+  <div id="header-controls">
+    <div class="filter-group">
+      <label>时间</label>
+      <button class="pill active" data-time="day">日</button>
+      <button class="pill" data-time="week">周</button>
+      <button class="pill" data-time="month">月</button>
+      <button class="pill" data-time="quarter">季度</button>
+    </div>
+    <select class="ds-select" id="ds-filter">
+      <option value="all">全部数据源</option>
+      <option value="BLK">BLK</option>
+      <option value="Col">Col</option>
+      <option value="Double_Row">Double_Row</option>
+      <option value="Double_col">Double_col</option>
+      <option value="Multi_Row">Multi_Row</option>
+      <option value="Multi_Col">Multi_Col</option>
+      <option value="Row">Row</option>
+    </select>
+  </div>
+</div>
+
+<!-- GLOBAL MARQUEE -->
+<div id="marquee-wrap"><div id="marquee-track"></div></div>
+
+<!-- SECTION NAV -->
+<nav id="section-nav">
+  <a class="nav-item active" href="#s1">§ 质量事件</a>
+  <a class="nav-item" href="#s2">§ 下游指标</a>
+  <a class="nav-item" href="#s3">§ 运营指标</a>
+  <a class="nav-item" href="#s4">§ 项目状态</a>
+</nav>
+
+<!-- ════ SECTION 1: QUALITY EVENTS ════ -->
+<section class="section" id="s1">
+  <div class="section-header">
+    <span class="section-title">质量事件</span>
+    <span class="section-badge">QUALITY EVENTS</span>
+  </div>
+  <div id="s1-summary" class="s1-summary"></div>
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>工厂</label>
+      <button class="pill active" data-s1-factory="all">全部</button>
+      <button class="pill" data-s1-factory="A1">A1</button>
+      <button class="pill" data-s1-factory="A2">A2</button>
+      <button class="pill" data-s1-factory="C1">C1</button>
+    </div>
+    <div class="filter-group">
+      <label>产品</label>
+      <button class="pill active" data-s1-product="all">全部</button>
+      <button class="pill" data-s1-product="DDJOB">DDJOB</button>
+    </div>
+  </div>
+  <!-- AI Q&A -->
+  <div class="qa-panel">
+    <div class="qa-header" onclick="toggleQA()">
+      <div class="qa-header-left"><span class="ai-dot"></span>AI 智能问答 — 质量事件模块</div>
+      <span id="qa-chevron" style="color:var(--t3);font-size:12px">▼</span>
+    </div>
+    <div class="qa-body" id="qa-body">
+      <div class="qa-key-row">
+        <input class="qa-key-input" id="qa-api-key" type="password" placeholder="输入 Claude API Key (sk-ant-...)"/>
+        <button class="btn btn-sm" onclick="saveApiKey()">保存</button>
+      </div>
+      <div class="qa-presets">
+        <button class="qa-preset-btn" onclick="sendPreset(this)">本周有哪些 Major Issue？</button>
+        <button class="qa-preset-btn" onclick="sendPreset(this)">哪个工厂 Excursion 最多？</button>
+        <button class="qa-preset-btn" onclick="sendPreset(this)">MRB 趋势如何？</button>
+      </div>
+      <div class="qa-messages" id="qa-messages">
+        <div class="msg msg-ai">你好！我可以帮你分析质量事件数据。请输入问题或选择上方快捷问题。</div>
+      </div>
+      <div class="qa-input-row">
+        <input class="qa-text-input" id="qa-input" placeholder="输入问题..." onkeydown="if(event.key==='Enter')sendQA()"/>
+        <button class="btn" id="qa-send-btn" onclick="sendQA()">发送</button>
+      </div>
+    </div>
+  </div>
+  <!-- 6 Charts -->
+  <div class="chart-grid-2" style="margin-top:16px">
+    <div class="card"><div class="card-title">安全天数</div><div id="safety-days-card"></div></div>
+    <div class="card"><div class="card-title">客诉关键物料</div><div class="chart-wrap"><canvas id="chart-complaints"></canvas></div></div>
+    <div class="card"><div class="card-title">Excursion Case Count 趋势</div><div class="chart-wrap"><canvas id="chart-exc-trend"></canvas></div></div>
+    <div class="card"><div class="card-title">Excursion Case Count 数量</div><div class="chart-wrap"><canvas id="chart-exc-count"></canvas></div></div>
+    <div class="card"><div class="card-title">MRB Case Count 趋势</div><div class="chart-wrap"><canvas id="chart-mrb-trend"></canvas></div></div>
+    <div class="card"><div class="card-title">MRB Case Count 数量</div><div class="chart-wrap"><canvas id="chart-mrb-count"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ════ SECTION 2: DOWNSTREAM ════ -->
+<section class="section" id="s2">
+  <div class="section-header">
+    <span class="section-title">下游指标</span>
+    <span class="section-badge">DOWNSTREAM</span>
+  </div>
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>Fab</label>
+      <button class="pill active" data-s2-fab="all">全部</button>
+      <button class="pill" data-s2-fab="A1">A1</button>
+      <button class="pill" data-s2-fab="A2">A2</button>
+      <button class="pill" data-s2-fab="C1">C1</button>
+    </div>
+    <div class="filter-group">
+      <label>Platform</label>
+      <button class="pill active" data-s2-plat="all">全部</button>
+      <button class="pill" data-s2-plat="G4">G4</button>
+      <button class="pill" data-s2-plat="G4B">G4B</button>
+      <button class="pill" data-s2-plat="G5">G5</button>
+    </div>
+    <div class="filter-group">
+      <label>产品</label>
+      <button class="pill active" data-s2-prod="all">全部</button>
+      <button class="pill" data-s2-prod="DDJOB">DDJOB</button>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card"><div class="card-title">CP 良品率趋势</div><div class="chart-wrap" style="height:200px"><canvas id="chart-cp-yield"></canvas></div></div>
+    <div class="card"><div class="card-title">Wafer QG1 Cum 良率趋势</div><div class="chart-wrap" style="height:200px"><canvas id="chart-qg1-yield"></canvas></div></div>
+    <div class="card"><div class="card-title">RDBI 缺陷分布</div><div class="chart-wrap" style="height:240px"><canvas id="chart-rdbi"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ════ SECTION 3: OPERATIONS ════ -->
+<section class="section" id="s3">
+  <div class="section-header">
+    <span class="section-title">运营指标</span>
+    <span class="section-badge">OPERATIONS</span>
+  </div>
+  <div class="s3-marquee-wrap"><div class="s3-marquee-track" id="s3-marquee-track"></div></div>
+  <div id="s3-scroll-desc" style="overflow-x:auto;white-space:nowrap;color:var(--t2);font-size:12px;padding:6px 0;margin-bottom:12px;border-bottom:1px solid var(--border)"></div>
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>工厂</label>
+      <button class="pill active" data-s3-factory="all">全部</button>
+      <button class="pill" data-s3-factory="A1">A1</button>
+      <button class="pill" data-s3-factory="A2">A2</button>
+      <button class="pill" data-s3-factory="C1">C1</button>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">10 项运营指标达标矩阵</div>
+    <div style="overflow-x:auto"><table class="ind-matrix" id="s3-matrix"></table></div>
+  </div>
+  <div class="fe-panels" id="s3-fe-panels"></div>
+  <div class="chart-grid-2" style="margin-top:16px">
+    <div class="card"><div class="card-title">各工厂反馈率</div><div class="chart-wrap" style="height:180px"><canvas id="chart-feedback-rate"></canvas></div></div>
+    <div class="card"><div class="card-title">异常指标数量趋势</div><div class="chart-wrap" style="height:180px"><canvas id="chart-op-trend"></canvas></div></div>
+  </div>
+  <div style="margin-top:20px">
+    <div class="card-title" style="margin-bottom:12px">跟进看板 (Follow-up)</div>
+    <div class="kanban" id="s3-kanban"></div>
+  </div>
+</section>
+
+<!-- ════ SECTION 4: PROJECT STATUS ════ -->
+<section class="section" id="s4">
+  <div class="section-header">
+    <span class="section-title">项目状态</span>
+    <span class="section-badge">PROJECT STATUS</span>
+  </div>
+  <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+    <span class="badge badge-red">🔴 高风险 <span id="cnt-high">0</span></span>
+    <span class="badge badge-yellow">🟡 关注 <span id="cnt-watch">0</span></span>
+    <span class="badge badge-green">🟢 正常 <span id="cnt-ok">0</span></span>
+  </div>
+  <div class="proj-grid" id="proj-grid"></div>
+</section>
+
+<div id="footer">FEOQ 驾驶舱 · Mock Data · 数据仅供参考 · <span id="footer-ts"></span></div>
+
+<!-- Chart.js 4.4.0 -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// ═══════════════════════════════════════════════
+// MOCK DATA
+// ═══════════════════════════════════════════════
+const MOCK = {
+  safetyDays: {A1:127,A2:89,C1:203},
+  customerComplaints: {
+    labels:['物料A','物料B','物料C','物料D','物料E'],
+    A1:[12,8,5,3,2], A2:[7,11,4,6,1], C1:[3,5,9,2,4]
+  },
+  excursionTrend: {
+    labels:['1月','2月','3月','4月','5月','6月'],
+    A1:[4,6,3,7,5,8], A2:[2,3,5,4,6,4], C1:[1,2,2,3,2,5]
+  },
+  excursionCount: {
+    labels:['W01','W02','W03','W04','W05','W06','W07','W08'],
+    A1:[3,5,2,6,4,7,3,8], A2:[1,2,4,3,5,3,4,4], C1:[0,1,1,2,1,3,2,5]
+  },
+  mrbTrend: {
+    labels:['1月','2月','3月','4月','5月','6月'],
+    A1:[2,3,4,3,5,4], A2:[1,2,2,3,2,3], C1:[0,1,1,2,1,2]
+  },
+  mrbCount: {
+    labels:['W01','W02','W03','W04','W05','W06','W07','W08'],
+    A1:[2,3,1,4,2,5,2,4], A2:[1,1,2,2,3,2,2,3], C1:[0,0,1,1,1,2,1,2]
+  },
+  cpYield: {
+    labels:['W01','W02','W03','W04','W05','W06','W07','W08'],
+    target:95,
+    data:{
+      'A1-G4-DDJOB': [94.2,95.1,93.8,95.4,94.9,96.1,95.0,94.7],
+      'A1-G4B-DDJOB':[95.5,95.8,96.0,95.2,95.9,96.3,95.7,96.1],
+      'A2-G4-DDJOB': [93.1,94.0,93.5,94.8,94.1,95.0,94.3,93.9],
+      'A2-G5-DDJOB': [95.8,96.0,95.5,96.2,95.9,96.4,95.8,96.0],
+      'C1-G4B-DDJOB':[94.0,94.5,93.9,95.0,94.6,95.2,94.8,94.3]
+    }
+  },
+  qg1Yield: {
+    labels:['W01','W02','W03','W04','W05','W06','W07','W08'],
+    target:92,
+    data:{
+      'A1-G4-DDJOB': [91.2,92.0,91.5,92.5,92.1,93.0,92.3,91.8],
+      'A1-G4B-DDJOB':[93.0,93.2,92.8,93.5,93.1,93.7,93.0,93.3],
+      'A2-G4-DDJOB': [90.5,91.2,90.8,92.0,91.5,92.2,91.8,90.9],
+      'A2-G5-DDJOB': [93.5,93.8,93.2,94.0,93.6,94.2,93.5,93.8],
+      'C1-G4B-DDJOB':[91.8,92.3,91.6,92.8,92.2,92.9,92.5,91.9]
+    }
+  },
+  rdbi: {
+    labels:['W01','W02','W03','W04','W05','W06','W07','W08'],
+    sources:['BLK','Col','Double_Row','Double_col','Multi_Row','Multi_Col','Row'],
+    BLK:[32,28,35,30,33,29,34,31], Col:[18,20,17,22,19,21,18,20],
+    Double_Row:[12,11,13,10,12,13,11,12], Double_col:[10,9,11,8,10,11,9,10],
+    Multi_Row:[8,9,7,10,8,7,9,8], Multi_Col:[6,7,6,8,6,7,6,7],
+    Row:[14,16,11,12,12,12,13,12]
+  },
+  opIndicators: {
+    names:['出货检验合格率','变更审批及时率','异常响应时效','过程SPC符合率','客诉处理完成率','设备OEE达标率','来料检验合格率','工程变更关闭率','异常跟进完成率','质量审核达标率'],
+    categories:{'出货质量':[0,4,6],'变更质量':[1,7],'异常管理':[2,5,8],'过程质量':[3,9]},
+    targets:[98,95,90,96,95,85,99,92,90,95],
+    A1:[97.2,94.1,88.5,97.3,93.2,83.1,98.5,90.2,88.1,94.2],
+    A2:[98.5,96.2,91.3,95.8,96.1,86.4,99.2,93.5,91.4,96.1],
+    C1:[96.8,93.8,87.2,96.5,92.8,82.5,98.1,89.8,87.5,93.8]
+  },
+  opTrend: {
+    labels:['1月','2月','3月','4月','5月','6月'],
+    A1:[7,5,6,4,5,3], A2:[3,2,3,2,2,1], C1:[8,7,6,7,6,5]
+  },
+  feedbackRate:{A1:72,A2:88,C1:65},
+  projects:[
+    {name:'DDJOB G5 良率提升专项',status:'high-risk',factory:'A2',desc:'良率持续低于目标 1.5%，已连续 3 周未达成',items:['W05~W08 CP 良率均低于 93%','RDBI BLK 缺陷上升趋势','改善 DOE 实验未完成'],rc:'后段 CMP 工艺参数漂移，导致 BLK 缺陷密度增加。已识别但 PM 资源排期中。'},
+    {name:'A1 客诉物料 B 专项',status:'high-risk',factory:'A1',desc:'物料B客诉 Q2 已达 8 件，超过红线',items:['来料 AOI 漏判','工艺窗口偏窄'],rc:'AOI 算法对该物料特征敏感度不足，需更新检测规则。'},
+    {name:'C1 异常管理体系升级',status:'watch',factory:'C1',desc:'异常响应时效连续 2 月未达标，正在推进流程改善',items:[],rc:''},
+    {name:'A2 G4B 平台 SPC 导入',status:'watch',factory:'A2',desc:'SPC 监控点位扩充中，预计 Q3 完成',items:[],rc:''},
+    {name:'A1 设备 OEE 提升',status:'normal',factory:'A1',desc:'已超目标，OEE 86.4%',items:[],rc:''},
+    {name:'C1 G4 品质系统 V2',status:'normal',factory:'C1',desc:'按计划推进，无风险',items:[],rc:''}
+  ]
+};
+
+// ═══════════════════════════════════════════════
+// STATE & HELPERS
+// ═══════════════════════════════════════════════
+const state = {
+  time:'day', dataSource:'all',
+  s1:{factory:'all',product:'all'},
+  s2:{fab:'all',platform:'all',product:'all'},
+  s3:{factory:'all'}
+};
+
+const FACTORY_COLORS = {
+  A1:{line:'#38BDF8',fill:'rgba(56,189,248,0.15)'},
+  A2:{line:'#34D399',fill:'rgba(52,211,153,0.15)'},
+  C1:{line:'#A78BFA',fill:'rgba(167,139,250,0.15)'}
+};
+const SOURCE_COLORS = ['#38BDF8','#34D399','#FBBF24','#F87171','#A78BFA','#FB923C','#F472B6'];
+
+function hexRgba(hex,a){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+const baseOpts = (ov={}) => ({
+  responsive:true, maintainAspectRatio:false, animation:{duration:400},
+  plugins:{
+    legend:{labels:{color:'#8892AA',font:{size:11},boxWidth:12}},
+    tooltip:{backgroundColor:'#1C2438',titleColor:'#F0F4FF',bodyColor:'#8892AA',borderColor:'#2A3550',borderWidth:1},
+    ...ov.plugins
+  },
+  scales: ov.scales || {
+    x:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},
+    y:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}}
+  },
+  ...ov
+});
+
+const charts = {};
+function mkChart(id,type,data,opts){
+  if(charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id)?.getContext('2d');
+  if(!ctx) return;
+  charts[id] = new Chart(ctx,{type,data,options:opts});
+}
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock-time').textContent=n.toLocaleTimeString('zh-CN',{hour12:false});
+  document.getElementById('clock-date').textContent=n.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'});
+}
+setInterval(updateClock,1000); updateClock();
+
+// ═══════════════════════════════════════════════
+// GLOBAL FILTERS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('[data-time]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-time]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); state.time=btn.dataset.time; renderAll();
+  });
+});
+document.getElementById('ds-filter').addEventListener('change',e=>{state.dataSource=e.target.value;renderAll();});
+
+function renderAll(){renderSection1();renderSection2();renderSection3();renderSection4();}
+
+// ═══════════════════════════════════════════════
+// MARQUEE
+// ═══════════════════════════════════════════════
+const MARQUEE_ITEMS=[
+  {text:'A1 累计3项运营指标不合格',color:'#F87171'},
+  {text:'A2 本月 Excursion Case +12%',color:'#FBBF24'},
+  {text:'C1 MRB 待关闭 5 件',color:'#FBBF24'},
+  {text:'A1 CP 良品率低于目标 0.8%',color:'#F87171'},
+  {text:'A2 安全天数已达 89 天',color:'#34D399'},
+  {text:'C1 RDBI BLK 缺陷占比 32%',color:'#FB923C'},
+  {text:'A1 客诉关键物料待处理 2 件',color:'#F87171'},
+  {text:'全局数据刷新: '+new Date().toLocaleString('zh-CN'),color:'#8892AA'}
+];
+(function(){
+  const track=document.getElementById('marquee-track');
+  const all=[...MARQUEE_ITEMS,...MARQUEE_ITEMS];
+  track.innerHTML=all.map(i=>`<span class="marquee-item"><span class="dot" style="background:${i.color}"></span>${i.text}</span>`).join('');
+})();
+
+window.addEventListener('scroll',()=>{
+  let cur='s1';
+  ['s1','s2','s3','s4'].forEach(id=>{const el=document.getElementById(id);if(el&&window.scrollY>=el.offsetTop-120)cur=id;});
+  document.querySelectorAll('.nav-item').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+},{passive:true});
+
+// ═══════════════════════════════════════════════
+// SECTION 1 — QUALITY EVENTS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('[data-s1-factory]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-s1-factory]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); state.s1.factory=btn.dataset.s1Factory; renderSection1();
+  });
+});
+document.querySelectorAll('[data-s1-product]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-s1-product]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); state.s1.product=btn.dataset.s1Product; renderSection1();
+  });
+});
+
+function s1Facs(){return state.s1.factory==='all'?['A1','A2','C1']:[state.s1.factory];}
+
+function renderSummary(){
+  const el=document.getElementById('s1-summary');
+  const facs=s1Facs();
+  const n=facs.reduce((s,f)=>s+(MOCK.excursionCount[f]?.at(-1)||0),0);
+  if(n===0){el.className='s1-summary ok';el.innerHTML='✅ 昨日至今无 Major Issue，所有工厂运营正常';}
+  else if(n<8){el.className='s1-summary warn';el.innerHTML=`⚠️ 本周 Excursion Case 共 ${n} 件，请关注趋势`;}
+  else{el.className='s1-summary crit';el.innerHTML=`🚨 本周 Excursion Case 已达 ${n} 件，需立即处理`;}
+}
+
+function renderSafetyDays(){
+  const facs=s1Facs();
+  const el=document.getElementById('safety-days-card');
+  const main=facs.length===1?MOCK.safetyDays[facs[0]]:Math.min(...facs.map(f=>MOCK.safetyDays[f]));
+  el.innerHTML=`<div class="safety-streak">
+    <div class="safety-num">${main}</div>
+    <div class="safety-label">安全生产天数</div>
+    <div class="safety-factories">${facs.map(f=>`<div class="safety-fac"><span class="num">${MOCK.safetyDays[f]}</span><span class="lbl">${f}</span></div>`).join('')}</div>
+  </div>`;
+}
+
+function renderS1Charts(){
+  const facs=s1Facs();
+  const sc={scales:{x:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},y:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}}}};
+  const scs={scales:{x:{stacked:true,grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},y:{stacked:true,grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}}}};
+
+  mkChart('chart-complaints','bar',{
+    labels:MOCK.customerComplaints.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.customerComplaints[f],backgroundColor:FACTORY_COLORS[f].fill,borderColor:FACTORY_COLORS[f].line,borderWidth:1}))
+  },baseOpts({indexAxis:'y',...sc}));
+
+  mkChart('chart-exc-trend','line',{
+    labels:MOCK.excursionTrend.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.excursionTrend[f],borderColor:FACTORY_COLORS[f].line,backgroundColor:FACTORY_COLORS[f].fill,fill:false,tension:.4,pointRadius:4}))
+  },baseOpts(sc));
+
+  mkChart('chart-exc-count','bar',{
+    labels:MOCK.excursionCount.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.excursionCount[f],backgroundColor:FACTORY_COLORS[f].fill,borderColor:FACTORY_COLORS[f].line,borderWidth:1}))
+  },baseOpts(scs));
+
+  mkChart('chart-mrb-trend','line',{
+    labels:MOCK.mrbTrend.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.mrbTrend[f],borderColor:FACTORY_COLORS[f].line,backgroundColor:FACTORY_COLORS[f].fill,fill:false,tension:.4,pointRadius:4}))
+  },baseOpts(sc));
+
+  mkChart('chart-mrb-count','bar',{
+    labels:MOCK.mrbCount.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.mrbCount[f],backgroundColor:FACTORY_COLORS[f].fill,borderColor:FACTORY_COLORS[f].line,borderWidth:1}))
+  },baseOpts(scs));
+}
+
+function renderSection1(){renderSummary();renderSafetyDays();renderS1Charts();}
+
+// ═══════════════════════════════════════════════
+// AI Q&A
+// ═══════════════════════════════════════════════
+const QA_LS='feoq_ai_key';
+(function(){const k=localStorage.getItem(QA_LS);if(k)document.getElementById('qa-api-key').value=k;})();
+function saveApiKey(){const k=document.getElementById('qa-api-key').value.trim();if(k){localStorage.setItem(QA_LS,k);alert('API Key 已保存');}}
+function toggleQA(){const b=document.getElementById('qa-body'),c=document.getElementById('qa-chevron');b.classList.toggle('open');c.textContent=b.classList.contains('open')?'▲':'▼';}
+function sendPreset(btn){document.getElementById('qa-input').value=btn.textContent;sendQA();}
+function buildQACtx(){
+  const facs=s1Facs();
+  return `你是 FEOQ 驾驶舱质量分析助手。工厂：${facs.join(',')}。
+本周数据：Excursion=${facs.map(f=>`${f}:${MOCK.excursionCount[f].at(-1)}`).join(',')} | MRB=${facs.map(f=>`${f}:${MOCK.mrbCount[f].at(-1)}`).join(',')} | 安全天数=${facs.map(f=>`${f}:${MOCK.safetyDays[f]}`).join(',')}。
+请用中文简洁专业地回答。`;
+}
+async function sendQA(){
+  const inp=document.getElementById('qa-input');
+  const q=inp.value.trim(); if(!q) return;
+  const key=localStorage.getItem(QA_LS)||document.getElementById('qa-api-key').value.trim();
+  if(!key){alert('请先输入并保存 Claude API Key');return;}
+  const msgs=document.getElementById('qa-messages'),btn=document.getElementById('qa-send-btn');
+  msgs.innerHTML+=`<div class="msg msg-user">${q}</div>`;
+  inp.value=''; btn.disabled=true;
+  const ai=document.createElement('div'); ai.className='msg msg-ai streaming'; ai.textContent=''; msgs.appendChild(ai); msgs.scrollTop=msgs.scrollHeight;
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:512,stream:true,system:buildQACtx(),messages:[{role:'user',content:q}]})
+    });
+    if(!res.ok){const e=await res.json();throw new Error(e.error?.message||res.statusText);}
+    const reader=res.body.getReader(),dec=new TextDecoder(); let buf='';
+    while(true){
+      const{value,done}=await reader.read(); if(done) break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n'); buf=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: ')) continue;
+        const d=line.slice(6); if(d==='[DONE]') break;
+        try{const p=JSON.parse(d);if(p.type==='content_block_delta'){ai.textContent+=p.delta?.text||'';msgs.scrollTop=msgs.scrollHeight;}}catch{}
+      }
+    }
+    ai.classList.remove('streaming');
+  }catch(err){ai.classList.remove('streaming');ai.textContent=`错误: ${err.message}`;ai.style.color='var(--red)';}
+  btn.disabled=false;
+}
+
+// ═══════════════════════════════════════════════
+// SECTION 2 — DOWNSTREAM
+// ═══════════════════════════════════════════════
+['fab','plat','prod'].forEach(dim=>{
+  document.querySelectorAll(`[data-s2-${dim}]`).forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll(`[data-s2-${dim}]`).forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      state.s2[{fab:'fab',plat:'platform',prod:'product'}[dim]]=btn.dataset[`s2${dim[0].toUpperCase()+dim.slice(1)}`];
+      renderSection2();
+    });
+  });
+});
+
+function s2Keys(){
+  const{fab,platform,product}=state.s2;
+  return Object.keys(MOCK.cpYield.data).filter(k=>{
+    const[f,p,pr]=k.split('-');
+    return(fab==='all'||f===fab)&&(platform==='all'||p===platform)&&(product==='all'||pr===product);
+  });
+}
+
+function renderYield(id,mock){
+  const keys=s2Keys();
+  const pal=['#38BDF8','#34D399','#FBBF24','#F87171','#A78BFA','#FB923C','#F472B6'];
+  const ds=keys.map((k,i)=>({label:k,data:mock.data[k],borderColor:pal[i%pal.length],backgroundColor:hexRgba(pal[i%pal.length],.1),fill:false,tension:.4,pointRadius:4}));
+  ds.push({label:`目标 ${mock.target}%`,data:Array(mock.labels.length).fill(mock.target),borderColor:'#4A5568',borderDash:[6,3],borderWidth:1.5,pointRadius:0,fill:false});
+  mkChart(id,'line',{labels:mock.labels,datasets:ds},baseOpts({
+    plugins:{legend:{labels:{color:'#8892AA',font:{size:10},boxWidth:10}}},
+    scales:{x:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},y:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10},callback:v=>v+'%'},min:88,max:100}}
+  }));
+}
+
+function renderRDBI(){
+  const ds2=state.dataSource==='all'?MOCK.rdbi.sources:[state.dataSource];
+  mkChart('chart-rdbi','bar',{
+    labels:MOCK.rdbi.labels,
+    datasets:ds2.map((s,i)=>({label:s,data:MOCK.rdbi[s],backgroundColor:SOURCE_COLORS[i%SOURCE_COLORS.length],borderWidth:0}))
+  },baseOpts({
+    plugins:{legend:{labels:{color:'#8892AA',font:{size:10},boxWidth:10}}},
+    scales:{x:{stacked:true,grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},y:{stacked:true,grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}}}
+  }));
+}
+
+function renderSection2(){renderYield('chart-cp-yield',MOCK.cpYield);renderYield('chart-qg1-yield',MOCK.qg1Yield);renderRDBI();}
+
+// ═══════════════════════════════════════════════
+// SECTION 3 — OPERATIONS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('[data-s3-factory]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-s3-factory]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); state.s3.factory=btn.dataset.s3Factory; renderSection3();
+  });
+});
+function s3Facs(){return state.s3.factory==='all'?['A1','A2','C1']:[state.s3.factory];}
+
+function buildS3Marquee(){
+  const items=[
+    {text:'A1 — 异常响应时效不达标（88.5% vs 目标90%）',color:'#F87171'},
+    {text:'A1 — 设备OEE达标率不达标（83.1% vs 目标85%）',color:'#F87171'},
+    {text:'A1 — 工程变更关闭率不达标（90.2% vs 目标92%）',color:'#FBBF24'},
+    {text:'C1 — 异常响应时效不达标（87.2% vs 目标90%）',color:'#F87171'},
+    {text:'C1 — 设备OEE达标率不达标（82.5% vs 目标85%）',color:'#F87171'},
+    {text:'A2 — 全部指标达标 ✓',color:'#34D399'}
+  ];
+  const track=document.getElementById('s3-marquee-track');
+  const all=[...items,...items];
+  track.innerHTML=all.map(i=>`<span class="marquee-item" style="font-size:11px"><span class="dot" style="background:${i.color}"></span>${i.text}</span>`).join('');
+}
+
+function renderMatrix(){
+  const facs=s3Facs();
+  const{names,targets}=MOCK.opIndicators;
+  let html=`<thead><tr><th>指标</th><th>目标</th>${facs.map(f=>`<th>${f}</th>`).join('')}</tr></thead><tbody>`;
+  names.forEach((name,i)=>{
+    html+=`<tr><td>${name}</td><td><span class="ind-cell-na">${targets[i]}%</span></td>`;
+    facs.forEach(f=>{
+      const v=MOCK.opIndicators[f][i],ok=v>=targets[i];
+      html+=`<td><span class="${ok?'ind-cell-ok':'ind-cell-fail'}">${v.toFixed(1)}%</span></td>`;
+    });
+    html+='</tr>';
+  });
+  document.getElementById('s3-matrix').innerHTML=html+'</tbody>';
+}
+
+function renderFEPanels(){
+  const facs=s3Facs();
+  const cats=MOCK.opIndicators.categories;
+  const con=document.getElementById('s3-fe-panels'); con.innerHTML='';
+  Object.entries(cats).forEach(([cat,idx])=>{
+    const comp=idx.filter(i=>facs.every(f=>MOCK.opIndicators[f][i]>=MOCK.opIndicators.targets[i])).length;
+    const rate=Math.round((comp/idx.length)*100);
+    const col=rate>=80?'var(--green)':rate>=60?'var(--yellow)':'var(--red)';
+    const fails=idx.filter(i=>facs.some(f=>MOCK.opIndicators[f][i]<MOCK.opIndicators.targets[i]));
+    const pid='fe-'+cat;
+    const d=document.createElement('div'); d.className='fe-panel';
+    d.innerHTML=`<div class="fe-panel-header" onclick="toggleFE('${pid}')"><span class="fe-panel-title">${cat}</span><span class="fe-compliance-rate" style="color:${col}">${rate}% 达标</span></div>
+    <div class="fe-panel-body" id="${pid}">
+      ${fails.length===0?'<div style="color:var(--green);font-size:12px">✅ 本类别全部达标</div>':fails.map(i=>`<div class="fe-fail-item"><span class="fail-dot"></span><span>${MOCK.opIndicators.names[i]}</span><span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--red)">${facs.map(f=>`${f}:${MOCK.opIndicators[f][i].toFixed(1)}%`).join(' ')}</span></div>`).join('')}
+    </div>`;
+    con.appendChild(d);
+  });
+}
+function toggleFE(id){const b=document.getElementById(id);if(b)b.classList.toggle('open');}
+
+function renderS3Charts(){
+  const facs=s3Facs();
+  mkChart('chart-feedback-rate','bar',{
+    labels:facs,
+    datasets:[{label:'反馈率 %',data:facs.map(f=>MOCK.feedbackRate[f]),backgroundColor:facs.map(f=>FACTORY_COLORS[f].fill),borderColor:facs.map(f=>FACTORY_COLORS[f].line),borderWidth:1}]
+  },baseOpts({scales:{x:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:11}}},y:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10},callback:v=>v+'%'},min:0,max:100}}}));
+  mkChart('chart-op-trend','line',{
+    labels:MOCK.opTrend.labels,
+    datasets:facs.map(f=>({label:f,data:MOCK.opTrend[f],borderColor:FACTORY_COLORS[f].line,backgroundColor:FACTORY_COLORS[f].fill,fill:false,tension:.4,pointRadius:4}))
+  },baseOpts({scales:{x:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}}},y:{grid:{color:'#2A3550'},ticks:{color:'#8892AA',font:{size:10}},min:0}}}));
+}
+
+// KANBAN
+const FU_LS='feoq_followup';
+function loadFU(){try{return JSON.parse(localStorage.getItem(FU_LS))||{};}catch{return{};}}
+function saveFU(s){localStorage.setItem(FU_LS,JSON.stringify(s));}
+const KCOLS=['出货质量','变更质量','异常管理','过程质量'];
+
+function buildKItems(){
+  const facs=s3Facs(); const items=[]; const cats=MOCK.opIndicators.categories;
+  KCOLS.forEach(col=>{
+    const idx=cats[col]||[];
+    idx.forEach(i=>{
+      const ff=facs.filter(f=>MOCK.opIndicators[f][i]<MOCK.opIndicators.targets[i]);
+      if(ff.length>0) items.push({id:`${col}-${i}`,col,name:MOCK.opIndicators.names[i],facs:ff});
+    });
+  });
+  return items;
+}
+
+function renderKanban(){
+  const con=document.getElementById('s3-kanban');
+  const fu=loadFU(); const items=buildKItems();
+  con.innerHTML=KCOLS.map(col=>{
+    const ci=items.filter(it=>it.col===col);
+    const cards=ci.map(item=>{
+      const sv=fu[item.id]||{owner:'',status:'pending'};
+      const sm={pending:['待处理','ks-pending'],active:['跟进中','ks-active'],closed:['已关闭','ks-closed']};
+      const[sl,sc]=sm[sv.status]||sm.pending;
+      return `<div class="kanban-card" data-item-id="${item.id}">
+        <div class="kanban-card-name">${item.name}</div>
+        <div class="kanban-card-fac">${item.facs.join(' / ')}</div>
+        <div class="kanban-owner-row">
+          <input class="kanban-owner-input" placeholder="指定Owner" value="${sv.owner}" onchange="fuOwner('${item.id}',this.value)"/>
+          <button class="kanban-save-btn" onclick="fuSave('${item.id}')">保存</button>
+        </div>
+        <span class="kanban-status ${sc}" onclick="fuCycle('${item.id}',this)">${sl}</span>
+      </div>`;
+    }).join('')||'<div style="color:var(--t3);font-size:11px;padding:8px 0">无不达标项 ✅</div>';
+    return `<div class="kanban-col"><div class="kanban-col-title">${col}</div>${cards}</div>`;
+  }).join('');
+}
+
+function fuOwner(id,o){const s=loadFU();s[id]={...s[id],owner:o};saveFU(s);}
+function fuSave(id){
+  const card=document.querySelector(`[data-item-id="${id}"]`);
+  const o=card?.querySelector('.kanban-owner-input')?.value||'';
+  const s=loadFU();s[id]={...s[id],owner:o};saveFU(s);
+  const btn=card.querySelector('.kanban-save-btn');
+  btn.textContent='已保存 ✓';btn.style.color='var(--green)';
+  setTimeout(()=>{btn.textContent='保存';btn.style.color='';},1500);
+}
+const SCYCLE=['pending','active','closed'];
+function fuCycle(id,el){
+  const s=loadFU();const cur=s[id]?.status||'pending';const nx=SCYCLE[(SCYCLE.indexOf(cur)+1)%SCYCLE.length];
+  s[id]={...s[id],status:nx};saveFU(s);
+  const lm={pending:'待处理',active:'跟进中',closed:'已关闭'};
+  const cm={pending:'ks-pending',active:'ks-active',closed:'ks-closed'};
+  el.textContent=lm[nx];el.className=`kanban-status ${cm[nx]}`;
+}
+
+function renderSection3(){
+  buildS3Marquee();
+  document.getElementById('s3-scroll-desc').textContent='运营质量问题摘要 → A1工厂异常响应时效和设备OEE两项不达标，C1工厂不达标项最多（3项），建议重点跟进。A2本月全部达标，可作为标杆工厂分享经验。';
+  renderMatrix(); renderFEPanels(); renderS3Charts(); renderKanban();
+}
+
+// ═══════════════════════════════════════════════
+// SECTION 4 — PROJECT STATUS
+// ═══════════════════════════════════════════════
+function renderSection4(){
+  const ps=MOCK.projects;
+  document.getElementById('cnt-high').textContent=ps.filter(p=>p.status==='high-risk').length;
+  document.getElementById('cnt-watch').textContent=ps.filter(p=>p.status==='watch').length;
+  document.getElementById('cnt-ok').textContent=ps.filter(p=>p.status==='normal').length;
+  const sm={'high-risk':['高风险','ps-high','badge-red'],'watch':['关注','ps-watch','badge-yellow'],'normal':['正常','ps-ok','badge-green']};
+  document.getElementById('proj-grid').innerHTML=ps.map((p,i)=>{
+    const[lb,cc,bc]=sm[p.status];
+    const hd=p.items.length>0||p.rc;
+    return `<div class="proj-card ${cc}">
+      <div class="proj-card-top"><div class="proj-status-bar"></div>
+        <div class="proj-main">
+          <div class="proj-name">${p.name}</div>
+          <div class="proj-meta"><span class="badge ${bc}" style="font-size:10px">${lb}</span><span style="font-size:11px;color:var(--t3)">${p.factory}</span></div>
+          <div class="proj-desc">${p.desc}</div>
+        </div>
+      </div>
+      ${hd?`<div class="proj-expand-toggle" onclick="togProj('pe${i}',this)">展开详情 ▼</div>
+      <div class="proj-expand" id="pe${i}">
+        ${p.items.length?`<div class="proj-items">${p.items.map(it=>`<div class="proj-item">${it}</div>`).join('')}</div>`:''}
+        ${p.rc?`<div class="proj-rc-label">根因分析 (RC)</div><div class="proj-rc">${p.rc}</div>`:''}
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+function togProj(id,el){const e=document.getElementById(id);if(!e)return;e.classList.toggle('open');el.textContent=e.classList.contains('open')?'收起 ▲':'展开详情 ▼';}
+
+// ═══════════════════════════════════════════════
+// SCROLL REVEAL
+// ═══════════════════════════════════════════════
+function initReveal(){
+  document.querySelectorAll('.card,.proj-card,.fe-panel').forEach(el=>el.classList.add('reveal'));
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target);}});
+  },{threshold:.1});
+  document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+document.getElementById('footer-ts').textContent='生成时间: '+new Date().toLocaleString('zh-CN');
+renderSection1();
+renderSection2();
+renderSection3();
+renderSection4();
+setTimeout(initReveal,200);
+</script>
+</body>
+</html>
