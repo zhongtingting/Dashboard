@@ -1,0 +1,18 @@
+{
+  "name": "exec-dashboard",
+  "version": "1.0.0",
+  "description": "Generative executive dashboard skill — from metric system to offline HTML dashboard",
+  "skills": [
+    {
+      "name": "exec-dashboard",
+      "path": "skills/exec-dashboard",
+      "description": "Given a user-provided metric/KPI system, autonomously decompose metrics, select visualizations, implement a single-file HTML dashboard, and package it for offline sharing."
+    }
+  ],
+  "keywords": ["dashboard", "kpi", "visualization", "chart", "executive", "offline", "html"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhongtingting/Dashboard"
+  },
+  "license": "MIT"
+}
