@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FEOQ 驾驶舱</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header id="header">
+    <div class="scan-line"></div>
+    <div id="logo">FEOQ <span>驾驶舱</span></div>
+    <div id="clock"></div>
+    <div id="time-filter">
+      <button class="tf-btn active" data-period="day">日</button>
+      <button class="tf-btn" data-period="week">周</button>
+      <button class="tf-btn" data-period="month">月</button>
+      <button class="tf-btn" data-period="quarter">季度</button>
+    </div>
+    <div id="datasource-filter">
+      <button id="ds-toggle">数据源 ▾</button>
+      <div id="ds-dropdown" class="hidden">
+        <label><input type="checkbox" value="BLK" checked> BLK</label>
+        <label><input type="checkbox" value="Col" checked> Col</label>
+        <label><input type="checkbox" value="Double_Row" checked> Double_Row</label>
+        <label><input type="checkbox" value="Double_col" checked> Double_col</label>
+        <label><input type="checkbox" value="Multi_Row" checked> Multi_Row</label>
+        <label><input type="checkbox" value="Multi_Col" checked> Multi_Col</label>
+        <label><input type="checkbox" value="Row" checked> Row</label>
+      </div>
+    </div>
+    <button id="theme-toggle">◑ Black</button>
+  </header>
+
+  <div id="ticker">
+    <div id="ticker-track">
+      <span class="ticker-item">正在加载运营数据...</span>
+    </div>
+  </div>
+
+  <main id="main">
+    <section id="s1" class="dashboard-section">
+      <div class="section-header">
+        <span class="section-dot s1-color"></span>
+        <span class="section-title">质量事件</span>
+        <div id="s1-summary" class="summary-banner"></div>
+        <div class="section-filters">
+          <span class="filter-label">工厂:</span>
+          <button class="fab-btn active" data-fab="A1">A1</button>
+          <button class="fab-btn active" data-fab="A2">A2</button>
+          <button class="fab-btn active" data-fab="C1">C1</button>
+          <span class="filter-label" style="margin-left:12px">产品:</span>
+          <button class="prod-btn active">DDJOB</button>
+        </div>
+        <div id="s1-qa-toggle" class="qa-toggle-btn">💬 Q&amp;A</div>
+      </div>
+      <div id="s1-content" class="section-content">
+        <div id="s1-charts" class="charts-grid-6"></div>
+        <div id="s1-qa-panel" class="qa-panel hidden">
+          <div id="qa-messages"></div>
+          <div id="qa-input-row">
+            <input id="qa-input" type="text" placeholder="输入问题，如：本月客诉情况？">
+            <button id="qa-send">发送</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="s2" class="dashboard-section">
+      <div class="section-header">
+        <span class="section-dot s2-color"></span>
+        <span class="section-title">下游指标</span>
+        <div class="section-filters">
+          <span class="filter-label">Fab:</span>
+          <button class="s2-fab-btn active" data-fab="A1">A1</button>
+          <button class="s2-fab-btn active" data-fab="A2">A2</button>
+          <button class="s2-fab-btn active" data-fab="C1">C1</button>
+          <span class="filter-label">Platform:</span>
+          <button class="s2-plat-btn active" data-plat="G4">G4</button>
+          <button class="s2-plat-btn active" data-plat="G4B">G4B</button>
+          <button class="s2-plat-btn active" data-plat="G5">G5</button>
+          <span class="filter-label">Product:</span>
+          <button class="prod-btn active">DDJOB</button>
+        </div>
+      </div>
+      <div id="s2-charts" class="charts-grid-3"></div>
+    </section>
+
+    <section id="s3" class="dashboard-section">
+      <div class="section-header">
+        <span class="section-dot s3-color"></span>
+        <span class="section-title">运营指标</span>
+        <div id="s3-alert-ticker" class="alert-ticker"></div>
+        <div class="section-filters">
+          <span class="filter-label">工厂:</span>
+          <button class="s3-fab-btn active" data-fab="A1">A1</button>
+          <button class="s3-fab-btn active" data-fab="A2">A2</button>
+          <button class="s3-fab-btn active" data-fab="C1">C1</button>
+        </div>
+      </div>
+      <div id="s3-content" class="s3-layout">
+        <div id="s3-gauges" class="s3-gauges"></div>
+        <div id="s3-heatmap" class="s3-heatmap"></div>
+        <div id="s3-issues" class="s3-issues"></div>
+        <div id="s3-trends" class="s3-trends"></div>
+      </div>
+      <div id="s3-followup-panel" class="followup-panel hidden"></div>
+    </section>
+
+    <section id="s4" class="dashboard-section">
+      <div class="section-header">
+        <span class="section-dot s4-color"></span>
+        <span class="section-title">项目状态</span>
+      </div>
+      <div id="s4-cards" class="project-cards"></div>
+    </section>
+  </main>
+
+  <script src="mock-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
